@@ -207,7 +207,7 @@ const BoxIngresoTabFiado = ({
                 metodoPago={metodoPago} 
                 onChange={onChangePayMethod}
                 excludes={[
-                  "TRANSFERENCIA",
+                  // "TRANSFERENCIA",
                   "CUENTACORRIENTE"
                 ]}
               />

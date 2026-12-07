@@ -31,6 +31,23 @@ export default class extends ModelSingleton {
     this.sesion = new StorageSesion("ofertas")
   }
 
+  async almacenarParaOffline(
+    callbackOk: any = () => { },
+    callbackWrong: any = () => { }) {
+    var me = this
+
+    Ofertas.getAllOfertas((ofertas: any) => {
+      var ofersOk: any = []
+      ofertas.forEach((ofer: any) => {
+        if (!Ofertas.estaVacia(ofer)) {
+          ofersOk.push(ofer)
+        }
+      })
+      me.sesion.guardar(ofersOk)
+      callbackOk()
+    }, callbackWrong)
+  }
+
   static guardarOffline(info: any) {
     this.getInstance().sesion.guardar(info)
   }
@@ -320,7 +337,7 @@ export default class extends ModelSingleton {
 
     var prodOfe: any = []
     new LoopProperties(oferta.products,
-      (ix2: number, prodOferGuar: any, looperProds: LoopProperties) => {
+      (ix2: string, prodOferGuar: any, looperProds: LoopProperties) => {
 
         // console.log("prodOferGuar", prodOferGuar)
         Product.getInstance().findByCodigoBarras({
@@ -352,7 +369,7 @@ export default class extends ModelSingleton {
 
   static cargarSoloCorrectas(callbackOk: (ofertasCorrectas: any) => void) {
     const guardadas = Ofertas.getInstance().getFromSesion()
-    console.log("guardadas", guardadas)
+    // console.log("guardadas", guardadas)
     if (guardadas) {
       Ofertas.cargarSoloCorrectasFrom(guardadas, callbackOk)
     } else {
@@ -375,7 +392,7 @@ export default class extends ModelSingleton {
       codigoCliente = cl.codigoCliente
     }
 
-    new LoopProperties(ofertas, (ix: number, ofertaGuardada: any, looperOferGuar: LoopProperties) => {
+    new LoopProperties(ofertas, (ix: string, ofertaGuardada: any, looperOferGuar: LoopProperties) => {
       // console.log("ofertas--item", ofertaGuardada)
       if (Ofertas.estaVacia(ofertaGuardada)) {
         looperOferGuar.next()
@@ -396,21 +413,6 @@ export default class extends ModelSingleton {
       // console.log("oferValids", oferValids)
       callbackOk(oferValids)
     })
-
-
-    // guardadas.forEach((ofertaGuardada: any) => {
-    //   // console.log("ofertaGuardada", ofertaGuardada)
-
-    //   var prodsProcesados = 0
-    //   const prodsAProcesar = ofertaGuardada.products
-    //   if (ofertaGuardada.monto > 0
-    //     && prodsAProcesar > 0
-    //     && ofertaGuardada.products[0].codbarra != "string") {
-
-
-
-    //   }
-    // })
   }
 
 };

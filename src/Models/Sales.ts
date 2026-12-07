@@ -10,11 +10,14 @@ import System from '../Helpers/System.ts';
 import Preventa from './Preventa.ts';
 import { extraDefaultLlevar } from '../Types/TExtra.ts';
 import EndPoint from './EndPoint.ts';
+import BalanzaDigi from './BalanzaDigi.ts';
 
 
 class Sales {
   products: ProductSold[] = []
   sesionProducts: StorageSesion;
+
+  static todosExcentos = false
 
   lastServerId = 0
 
@@ -269,17 +272,8 @@ class Sales {
     const productExistente = this.products[indexExist]
     // console.log("productExistente: ", productExistente)
 
-    if (
-      productNew.preVenta
-      && productExistente.preVenta
-      && productNew.preVenta.indexOf(productExistente.preVenta) === -1
-    ) {
-      // console.log("revisamos has preventa")
-      const updatedSalesData = [...this.products];
-      updatedSalesData[indexExist].preVenta += "," + productNew.preVenta
-      this.products = updatedSalesData;
-      // console.log("finc de has preventa")
-    }
+    this.products = BalanzaDigi.agregarNroValeProductoExistente(indexExist,productNew,this.products)
+
     // this.products = this.incrementQuantityByIndex(indexExist, quantity, newPrice);
     // console.log("antes de changeQuantityByIndex")
     this.products = this.changeQuantityByIndex(indexExist, cantNue);
@@ -413,7 +407,8 @@ class Sales {
   static prepararProductosParaPagar(productos: ProductSold[], requestData: any) {
     const productosFiltrados: any[] = []
 
-    productos.forEach((producto) => {
+    Sales.todosExcentos = true
+    productos.forEach((producto: any) => {
       // console.log("prod", producto)
       const esEnvase = ProductSold.esEnvase(producto)
       if (esEnvase) {
@@ -436,6 +431,15 @@ class Sales {
           } else {
             requestData.preVentaID = producto.preVenta
           }
+        }
+
+        if (producto.impuesto &&
+          (
+            producto.impuesto.toLowerCase() != "excento"
+            && producto.impuesto.toLowerCase() != "exento"
+          )
+        ) {
+          this.todosExcentos = false
         }
 
         const itemProducto: any = {

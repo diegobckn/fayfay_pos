@@ -43,6 +43,9 @@ import ModelConfig from "../../Models/ModelConfig";
 import BalanzaDigi from "../../Models/BalanzaDigi";
 import LogObject from "../../Models/LogObject";
 import SeleccionarProductos from "../BoxOptionsLite/TableSelect/SeleccionarProductos";
+import BalanzaDigiControlProductos from "./BalanzaDigiControlProductos";
+import BalanzaDigiControlVendedores from "./BalanzaDigiControlVendedores";
+import BalanzaDigiControlTeclas from "./BalanzaDigiControlTeclas";
 
 
 export default ({
@@ -61,16 +64,12 @@ export default ({
     pedirSupervision,
   } = useContext(ProviderModalesContext);
 
-  const [productosBalanza, setProductosBalanza] = useState([])
-  const [productosPos, setProductosPos] = useState([])
-  const [verSeleccionarProductosPos, setVerSeleccionarProductosPos] = useState(false)
-  const balanza = new BalanzaDigi()
+  const [modalProductos, setModalProductos] = useState(false)
+  const [modalVendedores, setModalVendedores] = useState(false)
+  const [modalTeclasRapidas, setModalTeclasRapidas] = useState(false)
 
-  useEffect(() => {
-
-
-
-  }, [])
+  // useEffect(() => {
+  // }, [])
 
 
   return (
@@ -92,118 +91,50 @@ export default ({
           position: "relative"
         }}>
 
+          <Grid item xs={12} md={12} lg={12}>
 
-          <Grid item xs={12} sm={12} md={12} lg={12}>
-
-            <TableContainer
-              component={Paper}
-            // style={{
-            //   overflowX: "auto"
-            // }}
-            >
-              <Table>
-                <TableHead sx={{
-                  background: "#859398",
-                  // height: "30%"
-                  // height: "60px"
-                }}>
-                  <TableRow>
-                    <TableCell sx={{
-                      textAlign: "center"
-                    }}>
-                      Codigo
-                    </TableCell>
-                    <TableCell>Descripción</TableCell>
-                    <TableCell>Precio</TableCell>
-                    <TableCell>Acciones</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody style={{
-                  // maxHeight: "400px",
-                  // maxHeight: "200px",
-                  // overflowY: "auto"
-
-
-                }}>
-                  {productosBalanza.map((prodBalanza, ix) => (
-                    <TableRow key={ix}>
-                      <TableCell sx={{
-                        textAlign: "center"
-                      }}>{parseInt(prodBalanza.plu)}</TableCell>
-                      <TableCell>{prodBalanza.descripcion}</TableCell>
-                      <TableCell>${System.formatMonedaLocal(prodBalanza.precio, false)}</TableCell>
-                      <TableCell>
-                        <SmallButton textButton={"Detalles"} actionButton={() => {
-                          showAlert(<textarea cols={100} rows={50} value={LogObject(prodBalanza)} readOnly />)
-                        }} />
-                      </TableCell>
-                    </TableRow>
-                  )
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
+            <SmallButton style={{
+              height: "100px"
+            }}
+              textButton={"Productos"}
+              actionButton={() => {
+                setModalProductos(true)
+              }} />
+            <SmallButton style={{
+              height: "100px"
+            }}
+              textButton={"Vendedores"}
+              actionButton={() => {
+                setModalVendedores(true)
+              }} />
+            <SmallButton style={{
+              height: "100px"
+            }}
+              textButton={"Teclas rapidas"}
+              actionButton={() => {
+                setModalTeclasRapidas(true)
+              }}
+            />
           </Grid>
-
 
         </Grid>
 
-
-
+        <BalanzaDigiControlProductos
+          openDialog={modalProductos}
+          setOpenDialog={setModalProductos}
+        />
+        <BalanzaDigiControlVendedores
+          openDialog={modalVendedores}
+          setOpenDialog={setModalVendedores}
+        />
+        <BalanzaDigiControlTeclas
+          openDialog={modalTeclasRapidas}
+          setOpenDialog={setModalTeclasRapidas}
+        />
 
       </DialogContent>
       <DialogActions>
 
-
-        <SeleccionarProductos
-          productosSeleccionados={productosPos}
-          setProductosSeleccionados={setProductosPos}
-          openDialog={verSeleccionarProductosPos}
-          setOpenDialog={setVerSeleccionarProductosPos}
-        />
-        <SmallButton
-          style={{
-            backgroundColor: "#99017D"
-          }}
-          textButton={"Productos del pos"}
-          actionButton={() => {
-            setVerSeleccionarProductosPos(true)
-          }} />
-
-        <SmallDangerButton textButton={"Vaciar la balanza"} actionButton={() => {
-          balanza.eliminarProductos((res) => {
-            if (res.status) {
-              showAlert("Vaciada correctamente")
-            }
-          })
-        }} />
-
-        <SmallButton textButton={"Enviar a la balanza"} actionButton={() => {
-          balanza.enviarProductos({
-            productosPos
-          }, (res) => {
-            if (res.status) {
-              showAlert("Enviado correctamente")
-            }
-          })
-        }} />
-
-        <SmallButton textButton={"Recibir de la balanza"} actionButton={() => {
-          balanza.recibirProductos((res) => {
-            if (res.status) {
-              showAlert("Recibido correctamente")
-            }
-          })
-        }} />
-
-
-        <SmallButton textButton={"Leer de la balanza"} actionButton={() => {
-          balanza.leerProductos((res) => {
-            if (res.status && res.info.length > 0) {
-              setProductosBalanza(res.info)
-            }
-          })
-        }} />
 
         <Button
           onClick={() => {

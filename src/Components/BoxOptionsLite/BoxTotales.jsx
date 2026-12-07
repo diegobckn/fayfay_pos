@@ -55,6 +55,8 @@ import ReimprimirComprobante from "../ScreenDialog/ReimprimirComprobante";
 import SmallButton from "../Elements/SmallButton";
 import BalanzaDigi from "../../Models/BalanzaDigi";
 import LeerValeDigi from "../ScreenDialog/LeerValeDigi";
+import PrinterIframe from "../../Models/PrinterIframe";
+import Comercio from "../../Models/Comercio";
 
 
 const BoxTotales = () => {
@@ -81,9 +83,12 @@ const BoxTotales = () => {
     numeroAtencion,
     setNumeroAtencion,
     addToSalesData,
-
+    focusSearchInput,
     verBotonesPanel,
-    setVerBotonesPanel
+    setVerBotonesPanel,
+    darFocoEnLeerDigi,
+    setDarFocoEnLeerDigi,
+    cliente
   } = useContext(SelectedOptionsContext);
   const [vendedor, setVendedor] = useState(null);
   const [recargos, setRecargos] = useState(0);
@@ -111,27 +116,39 @@ const BoxTotales = () => {
   const [verLecturaVale, setVerLecturaVale] = useState(false);
   const [trabajarConBalanzaDigi, setTrabajarConBalanzaDigi] = useState(false);
 
-  const focusSearchInput = () => {
-    System.darFocoEnBuscar(searchInputRef)
-  }
+
+  useEffect(() => {
+    if (darFocoEnLeerDigi) {
+      setVerLecturaVale(darFocoEnLeerDigi)
+    }
+
+    // console.log("cambio darFocoEnLeerDigi", darFocoEnLeerDigi)
+  }, [darFocoEnLeerDigi])
 
   const longBoleta = new LongClick(2);
   longBoleta.onClick(() => {
     if (salesData.length < 1) {
       showMessage("No hay ventas")
-      focusSearchInput()
+      focusSearchInput(searchInputRef)
       return
     }
 
     if (!System.configBoletaOk()) {
       showAlert("Se debe configurar emision de boleta")
-      focusSearchInput()
+      focusSearchInput(searchInputRef)
       return
     }
 
     setShowScreenPagoBoleta(true)
   })
   longBoleta.onLongClick(() => {
+
+    if (!ModelConfig.get("puedeSalirModoAvion")) {
+      showMessage("No se puede cambiar el modo")
+      return
+    }
+
+
     if (modoAvion) {
       showMessage("Cambiado a modo normal")
     } else {
@@ -141,11 +158,11 @@ const BoxTotales = () => {
 
     ModelConfig.change("emitirBoleta", modoAvion)
 
-    focusSearchInput()
+    focusSearchInput(searchInputRef)
 
 
     setTimeout(() => {
-      focusSearchInput()
+      focusSearchInput(searchInputRef)
     }, 1000);
   })
 
@@ -240,7 +257,7 @@ const BoxTotales = () => {
   const cargarListadoDeUsuario = (usuario, descripcion) => {
     showLoading("Cargando productos acumulados...")
     Suspender.getInstance().listarVentas(usuario.codigoUsuario, (ventas) => {
-      console.log("listado", ventas)
+      // console.log("listado", ventas)
 
       ventas.forEach((venta) => {
         if (venta.descripcion.indexOf(descripcion) > -1) {
@@ -250,7 +267,7 @@ const BoxTotales = () => {
 
       hideLoading()
     }, (error) => {
-      console.log("listarVentas:" + error)
+      // console.log("listarVentas:" + error)
       hideLoading()
     })
   }
@@ -348,12 +365,113 @@ const BoxTotales = () => {
             </Grid>
 
 
-            <Grid item xs={12} sm={12} md={6} lg={6} sx={{ marginTop: "0px" }}>
+
+            <Grid item xs={12} sm={12} md={4} lg={4} sx={{ marginTop: "0px" }}>
               <UltimaVenta
                 openDialog={showScreenLastSale}
                 setOpenDialog={(val) => {
                   if (!val) {
-                    focusSearchInput()
+                    focusSearchInput(searchInputRef)
+                  }
+                  setShowScreenLastSale(val)
+                }}
+              />
+              <Button
+                sx={{
+                  width: "90%",
+                  marginLeft: "5%",
+                  height: "40px",
+                  backgroundColor: "transparent",
+                  color: "black",
+                  borderRadius: "0",
+                  "&:hover": {
+                    border: "1px solid black",
+                    color: "black",
+                    backgroundColor: "#D6D5D1 ",
+                  },
+                }}
+                onClick={() => {
+
+                  var txtImp = ""
+                  txtImp += "<p>"
+                  txtImp += "{{titulo}}"
+                  txtImp += "</p>"
+                  txtImp += "<p>"
+                  txtImp += "{{subtitulo}}"
+                  txtImp += "</p>"
+
+                  console.log("cliente", cliente)
+                  if (cliente) {
+                    txtImp += "<p>"
+                    txtImp += "Cliente: " + cliente.nombreResponsable + " " + cliente.apellidoResponsable
+                    txtImp += "</p>"
+                  }
+
+                  txtImp += "<p>"
+                  txtImp += "Pedido"
+                  txtImp += "</p>"
+
+                  txtImp += "<table>"
+                  txtImp += "<tr>"
+                  txtImp += "  <th>Producto</th>"
+                  txtImp += "  <th>Cantidad</th>"
+                  txtImp += "  <th>Precio</th>"
+                  txtImp += "  <th>Subtotal</th>"
+                  txtImp += "</tr>"
+                  console.log("salesData", salesData)
+                  for (let i = 0; i < salesData.length; i++) {
+                    const sale = salesData[i]
+                    txtImp += "<tr>"
+                    txtImp += "  <td>" + sale.nombre + "</td>"
+                    txtImp += "  <td align='center'>" + sale.cantidad + "</td>"
+                    txtImp += "  <td>$" + System.formatMonedaLocal(sale.precioVenta, false) + "</td>"
+                    txtImp += "  <td style='padding: 0 10px;'>$" + System.formatMonedaLocal(sale.total, false) + "</td>"
+                    txtImp += "</tr>"
+                  }
+                  txtImp += "<tr>"
+                  txtImp += "  <td colspan='3' align='right'>Total</td>"
+                  txtImp += "  <td style='padding: 0 10px;'>$" + System.formatMonedaLocal(grandTotal, false) + "</td>"
+                  txtImp += "</tr>"
+                  txtImp += "</table>"
+
+                  const comercio = Comercio.getServerAllConfigs((response) => {
+                    const razon = Comercio.buscarConfig("ImpresionTicket", "Nom_RazonSocial", response)
+                    const direccion = Comercio.buscarConfig("ImpresionTicket", "Nom_Direccion", response)
+                    // console.log("comercio", response)
+                    // console.log("razon", razon)
+                    // console.log("direccion", direccion)
+                    if (razon && direccion) {
+                      txtImp = txtImp.replace("{{titulo}}", razon.valor)
+                      txtImp = txtImp.replace("{{subtitulo}}", direccion.valor)
+                    } else {
+                      txtImp = txtImp.replace("{{titulo}}", "EasyPOSLite")
+                      txtImp = txtImp.replace("{{subtitulo}}", "-")
+                    }
+
+                    PrinterIframe.printSimple(txtImp, 500)
+
+                  }, (error) => {
+                    console.log("error", error)
+                  })
+
+
+
+
+
+
+
+                }}
+              >
+                <Typography variant="h7">Imp. <br /> Listado</Typography>
+              </Button>
+            </Grid>
+
+            <Grid item xs={12} sm={12} md={4} lg={4} sx={{ marginTop: "0px" }}>
+              <UltimaVenta
+                openDialog={showScreenLastSale}
+                setOpenDialog={(val) => {
+                  if (!val) {
+                    focusSearchInput(searchInputRef)
                   }
                   setShowScreenLastSale(val)
                 }}
@@ -379,12 +497,13 @@ const BoxTotales = () => {
                 <Typography variant="h7">&Uacute;ltima <br /> venta</Typography>
               </Button>
             </Grid>
-            <Grid item xs={12} sm={12} md={6} lg={6} sx={{ marginTop: "0px" }}>
+
+            <Grid item xs={12} sm={12} md={4} lg={4} sx={{ marginTop: "0px" }}>
               <ReimprimirComprobante
                 openDialog={showReimpComprobante}
                 setOpenDialog={(val) => {
                   if (!val) {
-                    focusSearchInput()
+                    focusSearchInput(searchInputRef)
                   }
                   setShowReimpComprobante(val)
                 }}
@@ -407,7 +526,7 @@ const BoxTotales = () => {
                   setShowReimpComprobante(true)
                 }}
               >
-                <Typography variant="h7">Reimprimir <br /> comprobante</Typography>
+                <Typography variant="h7">Reimp. <br /> Compro.</Typography>
               </Button>
             </Grid>
             <Grid item xs={12} sm={12} md={12} lg={12} sx={{ marginTop: "6px" }}>
@@ -490,7 +609,7 @@ const BoxTotales = () => {
               openDialog={showScreenPagoBoleta}
               setOpenDialog={(v) => {
                 if (!v) {
-                  focusSearchInput()
+                  focusSearchInput(searchInputRef)
                 }
                 setShowScreenPagoBoleta(v)
               }}
@@ -518,7 +637,7 @@ const BoxTotales = () => {
                     onClick={() => {
                       if (salesData.length < 1) {
                         showMessage("No hay ventas")
-                        focusSearchInput()
+                        focusSearchInput(searchInputRef)
                         return
                       }
                       setShowScreenPagoFactura(true)
@@ -539,7 +658,7 @@ const BoxTotales = () => {
                 <LecturaFolioPreventa openDialog={showPreventa}
                   setOpenDialog={(v) => {
                     if (!v) {
-                      focusSearchInput()
+                      focusSearchInput(searchInputRef)
                     }
                     setShowPreventa(v)
                   }}
@@ -568,7 +687,7 @@ const BoxTotales = () => {
                     openDialog={showScreenEnvases}
                     setOpenDialog={(v) => {
                       if (!v) {
-                        focusSearchInput()
+                        focusSearchInput(searchInputRef)
                       }
                       setShowScreenEnvases(v)
                     }}
@@ -603,7 +722,7 @@ const BoxTotales = () => {
                     openDialog={showScreenEnvases}
                     setOpenDialog={(v) => {
                       if (!v) {
-                        focusSearchInput()
+                        focusSearchInput(searchInputRef)
                       }
                       setShowScreenEnvases(v)
                     }}
@@ -727,13 +846,36 @@ const BoxTotales = () => {
 
             {trabajarConBalanzaDigi && (
               <Grid item xs={12} sm={12} md={12} lg={12}>
-                <LeerValeDigi openDialog={verLecturaVale} setOpenDialog={setVerLecturaVale} />
-                <SmallButton
+                <LeerValeDigi
+                  openDialog={verLecturaVale}
+                  setOpenDialog={setVerLecturaVale}
+                  autofocoInput={true}
+                />
+                {/* <SmallButton
                   style={{
                     width: "97%"
                   }}
                   textButton={"leer digi"} actionButton={() => {
                     setVerLecturaVale(true)
+                  }} /> */}
+                <SmallButton
+                  style={{
+                    width: "97%"
+                  }}
+                  textButton={"vaciar buffer digi"} actionButton={() => {
+                    const bal = new BalanzaDigi()
+                    bal.resetSesion()
+                    showLoading("Vaciando buffer de la balanza...")
+                    bal.vaciarBufferVales((res) => {
+                      if (res.status) {
+                        showAlert("Vaciada correctamente")
+                      }
+                      hideLoading()
+                    }, (er) => {
+                      hideLoading()
+                      showAlert(er)
+                    })
+
                   }} />
               </Grid>
             )}

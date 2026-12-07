@@ -4,7 +4,7 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 /* eslint-disable no-unused-vars */
 
-import React, { useState, useContext, useEffect } from "react";
+import React, { useState, useContext, useEffect, useRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -34,12 +34,13 @@ import { SelectedOptionsContext } from "../Context/SelectedOptionsProvider";
 import ProductSold from "../../Models/ProductSold";
 import TableItemTicketDigi from "../BoxOptionsLite/TableItemTicketDigi";
 import TableListItemsTicketDigi from "../BoxOptionsLite/TableListItemsTicketDigi";
+import IngresarNumeroORut from "./IngresarNumeroORut";
 
 const LeerValeDigi = ({
   openDialog,
   setOpenDialog,
-  product,
-  onAsignPrice
+  anyNumber = 0,
+  autofocoInput = false
 }) => {
 
   const {
@@ -72,42 +73,123 @@ const LeerValeDigi = ({
   const [verIngresoTicket, setVerIngresoTicket] = useState(false)
   const [valorTicket, setValorTicket] = useState("")
 
-  const [infoBalanza, setInfoBalanza] = useState(null)
+  const [infoBalanza, setInfoBalanza] = useState([])
   const [productos, setProductos] = useState([])
 
   const [total, setTotal] = useState(0)
 
   const balanza = new BalanzaDigi()
 
+  const refBuscar = useRef(null)
+
   const handlerSaveAction = () => {
     setOpenDialog(false)
   }
 
+  const cargarLosTicketsDeLaBalanza = () => {
+    // console.log("cargarLosTicketsDeLaBalanza")
+    balanza.estadoVales((res) => {
+      // console.log("res", res)
+      if (res.status) {
+        // setInfoBalanza(res.info.info51)
+        // console.log("setInfoBalanza1 con ", res.info.info51)
+        balanza.guardarEnSesionTodos(res.info)
+      } else {
+        // showAlert("No se pudo leer los tickets de la balanza.")
+      }
+      setTimeout(() => {
+        cargarLosTicketsDeLaBalanza()
+      }, 30 * 1000);
+      // hideLoading()
+    }, () => {
+    })
+  }
+
+  const cargarLosTickets = () => {
+    // console.log("cargarLosTickets")
+    // showLoading("Buscando los tickets de la balanza...")
+
+    if (balanza.sesion.hasOne()) {
+      balanza.obtenerDeSesionTodos((infoSesion) => {
+        hideLoading()
+        // console.log("infoSesion", infoSesion)
+        if (!infoSesion) {
+          showMessage("No se pudo leer los tickets de la balanza o no hay ninguno. Se reintentara en 10 segundos.")
+          // console.log("setInfoBalanza2 con ", [])
+          setInfoBalanza([])
+        } else {
+          // console.log("setInfoBalanza3 con ", infoSesion.info51)
+          setInfoBalanza(infoSesion.info51)
+        }
+
+        setTimeout(() => {
+          cargarLosTicketsDeLaBalanza()
+        }, 10 * 1000);
+
+      })
+      return
+    }
+
+    cargarLosTicketsDeLaBalanza()
+  }
+
+  const revisarFoco = () => {
+    setVerIngresoTicket(false)
+    setTimeout(() => {
+      if (autofocoInput && refBuscar && refBuscar.current) {
+        refBuscar.current.click()
+      }
+    }, 300);
+  }
+
   useEffect(() => {
     if (!openDialog) return
+
+    // console.log("LeerValeDigi openDialog", openDialog)
     setProductos([])
     setTotal(0)
     setValorTicket("")
 
-    balanza.estadoVales((res) => {
-      console.log("res", res)
-      if (res.status) {
-        setInfoBalanza(res.info.info51)
-      }
-    })
+    revisarFoco()
+    cargarLosTickets()
   }, [openDialog])
 
   useEffect(() => {
-    console.log("infoBalanza", infoBalanza)
+    // console.log("infoBalanza", infoBalanza)
+    if (infoBalanza) {
+      revisarFoco()
+    }
   }, [infoBalanza])
 
   useEffect(() => {
-    console.log("valorTicket", valorTicket)
-  }, [valorTicket])
+    // console.log("valorTicket", valorTicket)
+    if (productos.length > 0) {
+      confirmar()
+    }
+  }, [productos])
 
-  const hacerCarga = () => {
+  useEffect(() => {
+    if (anyNumber != 0 && infoBalanza) {
+      hacerCarga(anyNumber)
+    }
+  }, [anyNumber, infoBalanza])
 
-    const nroValeTicket = valorTicket.substring(2, 6)
+  const hacerCarga = (manualTicketValue = 0) => {
+    // console.log("hacerCarga..manualTicketValue", manualTicketValue)
+    // console.log("hacerCarga..infoBalanza", infoBalanza)
+    if (infoBalanza.length < 1) {
+      showAlert("No se pudo leer los tickets de la balanza")
+      return
+    }
+    var nroValeBuscado = valorTicket
+    if (manualTicketValue != 0 && valorTicket == "") {
+      nroValeBuscado = manualTicketValue
+      setValorTicket(manualTicketValue)
+    }
+
+    var nroTicketSm300 = parseInt(nroValeBuscado.substring(2, 6))
+
+    const nroValeTicket = parseInt(nroValeBuscado)
     const coinciden = []
 
     const hay = infoBalanza.length
@@ -117,18 +199,26 @@ const LeerValeDigi = ({
     const revisarSiTermino = () => {
       if (va == hay) {
         setProductos(coinciden)
-        console.log("coinciden", coinciden)
+        // console.log("coinciden", coinciden)
         setTotal(totalProds)
+        if (coinciden.length < 1) {
+          showAlert("No se encontro el ticket " + valorTicket)
+        }
       }
     }
 
-    console.log("infoBalanza", infoBalanza)
-    console.log("hay", hay)
-    console.log("nroValeTicket", nroValeTicket)
+    if (balanza.yaEstaUsado(nroValeTicket) || balanza.yaEstaUsado(nroTicketSm300)) {
+      showAlert("El vale ya fue usado")
+      return
+    }
+
+    // console.log("infoBalanza", infoBalanza)
+    // console.log("hay", hay)
+    // console.log("nroValeTicket", nroValeTicket)
     infoBalanza.forEach((item) => {
-      console.log("item.nroVale", item.nroVale)
-      if (item.nroVale == nroValeTicket || item.nroVale == valorTicket) {
-        console.log("coincide")
+      // console.log("item.nroVale", item.nroVale)
+      if (parseInt(item.nroVale) == nroValeTicket || parseInt(item.nroVale) == nroTicketSm300) {
+        // console.log("coincide")
         // coinciden.push(item)
 
         Product.getInstance().findByCodigoBarras({
@@ -141,52 +231,62 @@ const LeerValeDigi = ({
             prod.cantidad = parseFloat(item.pesoItem) / 1000
             prod.updateSubtotal()
             prod.total = parseFloat(item.precioTotalItem)
-            coinciden.push(prod)
+            item.inPos = prod
+            // console.log("haciendo push en coincide 1")
+            coinciden.push(item)
             totalProds += prod.total
+          } else {
+            // console.log("coincide pero no esta en el po")
+            item.inPos = null
+            // console.log("haciendo push en coincide 2")
+            coinciden.push(item)
           }
           va++
           revisarSiTermino()
         }, (er) => {
+          // console.log("coincide pero no esta en el po")
+          item.inPos = null
+          // console.log("haciendo push en coincide 3")
+          coinciden.push(item)
           va++
           revisarSiTermino()
           showAlert(er)
         })
       } else {
-        console.log("no coincide")
+        // console.log("no coincide")
         va++
         revisarSiTermino()
       }
     })
 
-    console.log("coinciden", coinciden)
-
   }
 
-  const quitar = (ix) => {
-
-    var prods = System.clone(productos.filter((pr, ind) => ind != ix))
-    setProductos([])
-
-    var ttal = 0
-
-    prods.forEach((prod) => {
-      ttal += prod.total
-    })
-
-    setTimeout(() => {
-      setProductos(prods)
-      setTotal(ttal)
-    }, 300);
-  }
 
 
   const confirmar = () => {
     productos.forEach((item) => {
-      addToSalesData(item)
+      if (item.inPos) {
+        item.inPos.nroValeDigi = parseInt(valorTicket)
+        addToSalesData(item.inPos)
+      }
     })
-
+    console.log("confirmar leer vale")
+    balanza.agregarUsado(parseInt(valorTicket), productos)
     setProductos([])
     setOpenDialog(false)
+  }
+
+
+  const handlerBuscar = () => {
+    var nroTicketSm300 = valorTicket.substring(2, 6)
+    if (
+      balanza.yaEstaUsado(valorTicket)
+      || balanza.yaEstaUsado(nroTicketSm300)
+    ) {
+      showAlert("El vale ya fue usado")
+      return
+    }
+    hacerCarga()
   }
 
   return (
@@ -196,7 +296,7 @@ const LeerValeDigi = ({
       fullWidth
     >
       <DialogTitle>
-        Leer captura vale Digi 300
+        Leer captura vale Digi
       </DialogTitle>
       <DialogContent>
 
@@ -209,6 +309,8 @@ const LeerValeDigi = ({
           <Grid item xs={12} sm={12} md={5} lg={5}>
             <TextField
               fullWidth
+
+              ref={refBuscar}
               placeholder="Lectura de vale"
               value={valorTicket}
               onChange={(e) => setValorTicket(e.target.value)}
@@ -221,20 +323,30 @@ const LeerValeDigi = ({
                 setVerIngresoTicket(true)
               }}
               onKeyDown={(e) => {
-                // if (e.keyCode == 13) {
-                //   handleSearch()
-                // }
+                if (e.keyCode == 13) {
+                  handlerBuscar()
+                }
               }}
             />
 
-            <IngresarTexto
+            {/* <IngresarTexto
               title="Lectura de vale"
               openDialog={verIngresoTicket}
               setOpenDialog={setVerIngresoTicket}
               varChanger={setValorTicket}
               varValue={valorTicket}
-              onEnter={() => {
+              onEnter={handlerBuscar}
+            /> */}
 
+            <IngresarNumeroORut
+              title="Lectura de vale"
+              openDialog={verIngresoTicket}
+              setOpenDialog={setVerIngresoTicket}
+              varChanger={setValorTicket}
+              varValue={valorTicket}
+              onEnter={handlerBuscar}
+              onBack={() => {
+                setOpenDialog(false)
               }}
             />
           </Grid>
@@ -247,9 +359,7 @@ const LeerValeDigi = ({
                 top: "-3px",
               }}
               textButton={"Buscar"}
-              actionButton={() => {
-                hacerCarga()
-              }} />
+              actionButton={handlerBuscar} />
 
           </Grid>
 

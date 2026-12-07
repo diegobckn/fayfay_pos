@@ -46,6 +46,10 @@ export default ({
     hideLoading()
   }
 
+  useEffect(() => {
+    console.log("listadoItems", listadoItems)
+  }, [listadoItems])
+
   return (
     <Box>
       <Grid container spacing={2} >
@@ -75,8 +79,10 @@ export default ({
                   </TableCell>
                   <TableCell>Descripción</TableCell>
                   <TableCell>Precio</TableCell>
+                  <TableCell>Cantidad</TableCell>
                   <TableCell>Peso</TableCell>
                   <TableCell>Subtotal</TableCell>
+                  <TableCell>En pos</TableCell>
                   <TableCell>Acciones</TableCell>
                 </TableRow>
               </TableHead>
@@ -86,7 +92,7 @@ export default ({
                 // overflowY: "auto"
               }}>
                 {listadoItems.map((itemDigi, ix) =>
-                  (<TableItemTicketDigi
+                  itemDigi.borradoLogico ? null : (<TableItemTicketDigi
                     key={ix}
                     itemTicketDigi={itemDigi}
                   />)

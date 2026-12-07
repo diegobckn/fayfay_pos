@@ -6,6 +6,8 @@ import Model from './Model';
 import ModelConfig from './ModelConfig.ts';
 import EndPoint from './EndPoint.ts';
 import User from './User.ts';
+import AperturaCierreOffline from './AperturaCierreOffline.ts';
+import System from '../Helpers/System.ts';
 
 
 class AperturaCaja extends Model implements MovimientoCaja {
@@ -53,12 +55,10 @@ class AperturaCaja extends Model implements MovimientoCaja {
         if (!data.codigoSucursal) data.codigoSucursal = ModelConfig.get("sucursal")
         if (!data.puntoVenta) data.puntoVenta = ModelConfig.get("puntoVenta")
 
+
         EndPoint.sendPost(url, data, (responseData: any, response: any) => {
-            this.informeEmail(() => {
-                callbackOk(responseData, response);
-            }, () => {
-                callbackOk(responseData, response);
-            })
+            callbackOk(responseData, response);
+            this.informeEmail(() => { }, () => { })
         }, callbackWrong)
 
     }

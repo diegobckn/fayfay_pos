@@ -25,7 +25,8 @@ class ProductSold extends Product implements IProductSold {
     precioVentaOriginal: number | undefined
     mostrarPrecioRangos: any | undefined
     precioVentaCliente: number | undefined
-
+    
+    nroValeDigi: string | undefined
 
     static instance: ProductSold | null = null;
     static getInstance(): ProductSold {
@@ -227,12 +228,12 @@ class ProductSold extends Product implements IProductSold {
     }
 
     getSubTotal() {
-        console.log("getSubTotal de ", this)
+        // console.log("getSubTotal de ", this)
         this.getPrecioCantidad()
         var preTotal = Math.round(this.cantidad * (this.precioVenta ? this.precioVenta : 0))
 
         preTotal += this.montoExtrasSubtotal()
-        console.log("preTotal",preTotal)
+        // console.log("preTotal",preTotal)
         return preTotal;
     }
 

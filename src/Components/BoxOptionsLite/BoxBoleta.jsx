@@ -60,6 +60,7 @@ import PrinterPaper from "../../Models/PrinterPaper";
 import Descuento from "../ScreenDialog/Descuento";
 import ModosTrabajoConexion from "../../definitions/ModosConexion";
 import ParaEnviar from "../../Models/ParaEnviar";
+import TiposDescuentos from "../../definitions/TiposDescuentos";
 
 const BoxBoleta = ({
   onClose,
@@ -139,6 +140,8 @@ const BoxBoleta = ({
   const [descuentoManual, setDescuentoManual] = useState(0);
   const [verModalDescuentos, setVerModalDescuentos] = useState(false);
 
+  const [recargoGeneral, setRecargoGeneral] = useState(0);
+
   useEffect(() => {
 
     if (!openDialog) return
@@ -150,6 +153,9 @@ const BoxBoleta = ({
       setNFolioBoleta(nv)
       // console.log("nFolioBoleta", nv)
     }, (err) => {
+      if (typeof (err) == "string" && err.indexOf("ErrorFolio:") > -1) {
+        showAlert(err)
+      }
     }, true);
 
     offAI.generar("idTurno", (nv) => {
@@ -263,13 +269,16 @@ const BoxBoleta = ({
       products: [],
       pagos: pagosTruncados,
       preVentaID: algunaPreventa,
-      nombreClienteComanda: nombreClienteComanda
+      nombreClienteComanda: nombreClienteComanda,
+      recargoGeneral: recargoGeneral
     };
 
     //agregamos los productos
 
     requestBody.products =
       Sales.prepararProductosParaPagar(productosConEnvases, requestBody)
+
+    const todosExcentos = Sales.todosExcentos
 
     var transferenciaDatos = {}
 
@@ -297,8 +306,13 @@ const BoxBoleta = ({
     requestBody.queOperacionHace = queOperacionHace
     var debeActualizar = ""
     if (queOperacionHace == "Boleta") {
-      requestBody.nFolioBoleta = nFolioBoleta
-      debeActualizar = "nFolioBoleta"
+      if (todosExcentos) {
+        requestBody.nFolioBoleta = nFolioBoletaExenta
+        debeActualizar = "nFolioBoletaExenta"
+      } else {
+        requestBody.nFolioBoleta = nFolioBoleta
+        debeActualizar = "nFolioBoleta"
+      }
     } else {
       requestBody.nFolioTicket = nFolioTicket
       debeActualizar = "nFolioTicket"
@@ -326,7 +340,10 @@ const BoxBoleta = ({
       Printer.adminContent({
         createQrString,
         content: requestBody,
-        functionConfirm: showConfirm
+        functionConfirm: showConfirm,
+        adicionalInfo: {
+          data: requestBody
+        }
       })
     }
 
@@ -348,7 +365,9 @@ const BoxBoleta = ({
       LastSale.prepare(requestBody)
       LastSale.confirm(response)
 
-      Printer.printContent(response, showConfirm, showAlert)
+      Printer.printContent(response, showConfirm, showAlert, {
+        data: requestBody
+      })
 
       setUltimoVuelto(vuelto)
       setTimeout(() => {
@@ -380,7 +399,7 @@ const BoxBoleta = ({
 
       //intenta pero al fallar lo guarda para intentar despues
       if (modoTrabajoConexion == ModosTrabajoConexion.PREGUNTAR) {
-        showConfirm("No se pudo enviar la venta, desea guardar para intentar mas tarde?",
+        showConfirm("Usted en este momento esta sin conexion, desea emitir el documento " + queOperacionHace + "de forma offline?",
           () => {
             console.log("debeActualizar", debeActualizar)
             OfflineAutoIncrement.getInstance().actualizarEnSesion(debeActualizar, () => {
@@ -478,6 +497,13 @@ const BoxBoleta = ({
         limpiarYCerrar()
         imprimirOffline()
         setUltimoVuelto(vuelto)
+
+        console.log("preparando para enviar luego de 10 seg")
+        setTimeout(() => {
+          SalesOffline.sincronizar(() => { }, () => {
+            setListSalesOffline([])
+          })
+        }, 10 * 1000);
       }, (err) => {
         showAlert("No se pudo guardar la venta: ", err)
       })
@@ -498,6 +524,105 @@ const BoxBoleta = ({
   useEffect(() => {
     setTecladoBloqueado(pagoCompleto())
   }, [totalVentas, totalPagos])
+
+  useEffect(() => {
+    const recargosMediosPagos = ModelConfig.get("recargosMediosPagos")
+    const recargoEfectivo = recargosMediosPagos["efectivo"]["valor"] > 0
+    const recargoTransferencia = recargosMediosPagos["transferencia"]["valor"] > 0
+    const recargoTarjetaCredito = recargosMediosPagos["tarjeta_credito"]["valor"] > 0
+    const recargoTarjetaDebito = recargosMediosPagos["tarjeta_debito"]["valor"] > 0
+
+    const algunRecargo = (
+      (recargoEfectivo)
+      || (recargoTransferencia)
+      || (recargoTarjetaCredito)
+      || (recargoTarjetaDebito)
+    )
+
+    console.log("revision de recargo general")
+    console.log("algunRecargo", algunRecargo)
+    console.log("recargoGeneral", recargoGeneral)
+    console.log("pagos.length > 0", pagos.length > 0)
+
+    if (algunRecargo && pagos.length > 0 && recargoGeneral == 0) {
+      var recargoApllicado = false
+      pagos.forEach((pag, ix) => {
+        if (recargoApllicado) return
+        if (
+          (recargoTarjetaCredito && pag.metodoPago == "TARJETA" && pag.tipoTarjeta == "CREDITO")
+        ) {
+          console.log("aplico recargo tarjeta credito")
+          recargoApllicado = true
+          const tipoRecargo = recargosMediosPagos["tarjeta_credito"]["tipo"]
+          const valorRecargo = recargosMediosPagos["tarjeta_credito"]["valor"]
+          var recargo = 0
+          if (tipoRecargo == TiposDescuentos.PORCENTAJE) {
+            recargo = totalYDescuentoYRedondeo * (valorRecargo / 100)
+          } else {
+            recargo = parseFloat(valorRecargo)
+          }
+          console.log("setRecargoGeneral", recargo, "..logica redondeo", Product.logicaRedondeoUltimoDigito(recargo))
+          setRecargoGeneral(recargo + Product.logicaRedondeoUltimoDigito(recargo))
+        }
+
+        if (
+          (recargoTarjetaDebito && pag.metodoPago == "TARJETA" && pag.tipoTarjeta == "DEBITO")
+        ) {
+          console.log("aplico recargo tarjeta debito")
+          recargoApllicado = true
+          const tipoRecargo = recargosMediosPagos["tarjeta_debito"]["tipo"]
+          const valorRecargo = recargosMediosPagos["tarjeta_debito"]["valor"]
+          var recargo = 0
+          if (tipoRecargo == TiposDescuentos.PORCENTAJE) {
+            recargo = totalYDescuentoYRedondeo * (valorRecargo / 100)
+          } else {
+            recargo = parseFloat(valorRecargo)
+          }
+          console.log("setRecargoGeneral", recargo, "..logica redondeo", Product.logicaRedondeoUltimoDigito(recargo))
+          setRecargoGeneral(recargo + Product.logicaRedondeoUltimoDigito(recargo))
+        }
+
+        if (
+          (recargoEfectivo && pag.metodoPago == "EFECTIVO")
+        ) {
+          console.log("aplico recargo efectivo")
+          recargoApllicado = true
+          const tipoRecargo = recargosMediosPagos["efectivo"]["tipo"]
+          const valorRecargo = recargosMediosPagos["efectivo"]["valor"]
+          var recargo = 0
+          if (tipoRecargo == TiposDescuentos.PORCENTAJE) {
+            recargo = totalYDescuentoYRedondeo * (valorRecargo / 100)
+          } else {
+            recargo = parseFloat(valorRecargo)
+          }
+          console.log("setRecargoGeneral", recargo, "..logica redondeo", Product.logicaRedondeoUltimoDigito(recargo))
+          setRecargoGeneral(recargo + Product.logicaRedondeoUltimoDigito(recargo))
+        }
+
+        if (
+          (recargoTransferencia && pag.metodoPago == "TRANSFERENCIA")
+        ) {
+          console.log("aplico recargo transferencia")
+          recargoApllicado = true
+          const tipoRecargo = recargosMediosPagos["transferencia"]["tipo"]
+          const valorRecargo = recargosMediosPagos["transferencia"]["valor"]
+          var recargo = 0
+          if (tipoRecargo == TiposDescuentos.PORCENTAJE) {
+            recargo = totalYDescuentoYRedondeo * (valorRecargo / 100)
+          } else {
+            recargo = parseFloat(valorRecargo)
+          }
+          console.log("setRecargoGeneral", recargo, "..logica redondeo", Product.logicaRedondeoUltimoDigito(recargo))
+          setRecargoGeneral(recargo + Product.logicaRedondeoUltimoDigito(recargo))
+        }
+      })
+    } else {
+      if (!algunRecargo || pagos.length < 1) {
+        setRecargoGeneral(0)
+      }
+
+    }
+  }, [totalPagos]);
 
   // useEffect(() => {
   //   console.log("cambio tecladoBloqueado", tecladoBloqueado)
@@ -690,6 +815,17 @@ const BoxBoleta = ({
                   ${System.showIfHasDecimal(descuentoManual)}
                 </Typography>
 
+                <Typography style={{
+                  // color:"green",
+                  // fontSize:"25px",
+                  fontSize: "18px",
+                  position: "relative",
+                  top: "1px"
+                }}>
+                  Recargo:
+                  ${System.showIfHasDecimal(recargoGeneral)}
+                </Typography>
+
               </div>
             </Grid>
 
@@ -713,6 +849,10 @@ const BoxBoleta = ({
                 onRemove={() => {
                   console.log("cambia yaApretoPrimeraTecla cuando elimina un pago")
                   setYaApretoPrimerTecla(false)
+                }}
+
+                onRequireFinalice={() => {
+                  handlePagoBoleta()
                 }}
               />
             </Grid>
@@ -785,6 +925,7 @@ const BoxBoleta = ({
               setAplicaRedondeo,
               setFaltaPagar,
               setTotalFinal,
+              recargoGeneral,
               // excluirMetodos:["CUENTACORRIENTE", "DEBITO"]
             }}
           />

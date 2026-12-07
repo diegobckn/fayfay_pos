@@ -6,9 +6,10 @@ import ModelConfig from './ModelConfig.ts';
 import SoporteTicket from './SoporteTicket.ts';
 import EndPoint from './EndPoint.ts';
 import User from './User.ts';
+import AperturaCierreOffline from './AperturaCierreOffline.ts';
 
 class CerrarCaja extends Model {
-  async enviar(data: any, callbackOk: any, callbackWrong: any) {
+  async enviar(data: any, callbackOk: any, callbackWrong: any, forzarEnvio = false) {
     const configs = ModelConfig.get()
     var url = configs.urlBase
       + "/api/Cajas/AddCajaArqueo";
@@ -17,10 +18,9 @@ class CerrarCaja extends Model {
     if (!data.puntoVenta) data.puntoVenta = ModelConfig.get("puntoVenta")
 
     EndPoint.sendPost(url, data, (responseData: any, response: any) => {
+      callbackOk(responseData, response);
       this.informeEmail(responseData, () => {
-        callbackOk(responseData, response);
       }, () => {
-        callbackOk(responseData, response);
       })
     }, callbackWrong)
   }

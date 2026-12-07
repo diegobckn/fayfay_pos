@@ -48,6 +48,9 @@ import ModosTrabajoConexion from "../definitions/ModosConexion";
 import ReconectarBalanza from "../Components/ScreenDialog/ReconectarBalanza";
 import Balanza from "../Models/Balanza";
 import Conexion from "../Models/Conexion";
+import Product from "../Models/Product";
+import ProductFastSearch from "../Models/ProductFastSearch";
+import Ofertas from "../Models/Ofertas";
 
 const Login = () => {
   const {
@@ -97,6 +100,7 @@ const Login = () => {
   const [reintentarPorSesionActiva, setReintentarPorSesionActiva] = useState(false);
 
   const [verPantallaReconectar, setverPantallaReconectar] = useState(false)
+  const [withConection, setWithConection] = useState(null)
 
 
   const setFocus = (inputToFocus) => {
@@ -111,6 +115,72 @@ const Login = () => {
     }
   }
 
+  const cargarTodoOffline = () => {
+    console.log("cargarTodoOffline")
+
+    const product = Product.getInstance()
+    if (!product.sesion.hasOne()) {
+      console.log("no hay productos almacenados..")
+    } else {
+      console.log("hay productos almacenados..")
+    }
+    product.almacenarParaOffline()
+
+    const productRapidos = new ProductFastSearch()
+    if (!productRapidos.sesion.hasOne()) {
+      console.log("no hay productos de venta rapida almacenados..")
+    } else {
+      console.log("hay productos de venta rapida almacenados..")
+    }
+    productRapidos.almacenarParaOffline()
+
+    const ofers = new Ofertas()
+    if (!ofers.sesion.hasOne()) {
+      console.log("no hay ofertas almacenadas..")
+    } else {
+      console.log("hay ofertas almacenadas..")
+    }
+    ofers.almacenarParaOffline()
+
+    const comercio = new Comercio()
+    if (!Comercio.sesionServerAllConfig.hasOne()) {
+      console.log("no hay info de comercio general almacenada..")
+    } else {
+      console.log("hay info de comercio general almacenada..")
+    }
+    comercio.almacenarOfflineGeneral()
+
+    if (!Comercio.sesionServerAnchos.hasOne()) {
+      console.log("no hay info de comercio anchos almacenada..")
+    } else {
+      console.log("hay info de comercio anchos almacenada..")
+    }
+    comercio.almacenarOfflineAnchos()
+
+    if (!Comercio.sesionServerImpresion.hasOne()) {
+      console.log("no hay info de comercio de impresiones almacenada..")
+    } else {
+      console.log("hay info de comercio de impresiones almacenada..")
+    }
+    comercio.almacenarOfflineImpresion(() => { }, () => {
+      setTimeout(() => {
+        comercio.almacenarOfflineImpresion()
+      }, 1000);
+    })
+
+
+    loadComercioApp()
+
+    OfflineAutoIncrement.loadFromServer(null, () => { }, () => {
+      setTimeout(() => {
+        OfflineAutoIncrement.loadFromServer(null, () => { }, () => {
+        })
+      }, 1.5 * 1000);
+    })
+
+    console.log("fin cargarTodoOffline")
+  }
+
   useEffect(() => {
     setFocus("rutOrCode")
     UserEvent.send({
@@ -118,28 +188,23 @@ const Login = () => {
       info: ""
     })
 
-    cargarSucursales()
+    Sucursal.almacenarParaOffline(() => {
+      setTimeout(() => {
+        cargarSucursales()
+      }, 3000);
+    }, () => { })
+
 
     Licencia.check(showAlert, () => { navigate("/sin-licencia"); })
 
-    if (ModelConfig.get("detectarPeso")) {
-      revisarBalanza()
-    }
 
   }, [])
 
-  const revisarBalanza = () => {
-    console.log("revisarBalanza")
-    Balanza.detectandoConexion = true
-    Balanza.onNeedReconect = () => {
-      console.log("se necesita reconectar...")
-      setverPantallaReconectar(true)
-    }
+  useEffect(() => {
+    if (!withConection) return
+    cargarTodoOffline()
+  }, [withConection])
 
-    Balanza.getInstance().deteccionPeso(() => {
-      console.log("balanza ok")
-    })
-  }
 
   const [footerTextSupport, setFooterTextSupport] = useState("Version 1.0.0");
   const navigate = useNavigate();
@@ -154,7 +219,6 @@ const Login = () => {
       " - PV " + ModelConfig.get("puntoVentaNombre")
     )
 
-    loadComercioApp()
   }
   useEffect(() => {
     cargaInicial()
@@ -197,7 +261,9 @@ const Login = () => {
 
 
   const loadComercioApp = () => {
+    console.log("loadComercioApp")
     if (!ModelConfig.get("trabajarConApp")) {
+      console.log("no trabajar con app")
       return
     }
 
@@ -253,6 +319,106 @@ const Login = () => {
   }
 
 
+  const checkTurnoApp = (infoUser) => {
+    // CHEQUEAR TURNO DE LA APP
+    var appSes = new StorageSesion("app_shop")
+
+    if (appSes.hasOne()) {
+      Atudepa.preparar(() => {
+
+
+        const asignaFuncionPedidos = () => {
+          Atudepa.nuevoPedidoFuncion = (peds) => {
+            console.log("check nuevos pedidos login", peds)
+            Atudepa.checkNuevosPedidos = false
+
+            new LoopProperties(peds, (prop, value, looper) => {
+              // console.log("pedido..", peds[prop])
+              if (peds[prop].status_id == EstadosPedidosApp.COMPRADO) {
+                Atudepa.imprimir(peds[prop],
+                  createQrString,
+                  infoUser.responseUsuario,
+                  showAlert,
+                  showConfirm,
+                  () => {
+                    // alert("siguiente");
+                    setTimeout(() => {
+                      looper.next()
+                    }, 1000);
+                  })
+
+                Atudepa.cambiarEstadosPedidos([
+                  peds[prop].id
+                ], EstadosPedidosApp.PREPARANDO, () => {
+                }, () => { })
+              } else {
+                looper.next()
+              }
+
+            }, () => {
+              // console.log("termino el ciclo")
+              Atudepa.checkNuevosPedidos = true
+              // cargarPedidos()
+            })
+          }
+        }
+
+        Atudepa.checkTurno((resp) => {
+          showMessage("Turno de la app ya iniciado")
+          // if (resp.info.paused) {
+          //   setPaused(true)
+          // }
+          hideLoading()
+          asignaFuncionPedidos()
+          Atudepa.checkNuevosPedidos = true
+          Atudepa.iniciarCiclo()
+        }, () => {
+
+          if (!ModelConfig.get("trabajarConApp")) {
+            return
+          }
+
+
+          showConfirm("Abrir Turno de la app?", () => {
+            // console.log("abiendo turno")
+
+            const infoComApp = appSes.cargarGuardados()[0]
+            // console.log("infoComApp", infoComApp)
+            var desde = dayjs().format("YYYY-MM-DD") + " " + infoComApp.time_start
+
+            var hasta = dayjs()
+            if (infoComApp.time_start > infoComApp.time_end) {
+              const horaActual = dayjs().format("HH:mm")
+              if (horaActual < infoComApp.time_start) {
+                var desde = dayjs().subtract(1, 'day')
+                var desde = desde.format("YYYY-MM-DD") + " " + infoComApp.time_start
+              } else {
+                hasta = hasta.add(1, 'day')
+              }
+            }
+            hasta = hasta.format("YYYY-MM-DD") + " " + infoComApp.time_end
+
+            // console.log("desde", desde)
+            // console.log("hasta", hasta)
+            Atudepa.abrirTurno(
+              desde,
+              hasta,
+              1,
+              (resp) => {
+                showMessage("Turno abierto correctamente")
+                asignaFuncionPedidos()
+                Atudepa.checkNuevosPedidos = true
+                Atudepa.iniciarCiclo()
+              }, showMessage)
+
+          })
+        })
+      }, showMessageLoading)
+
+    }
+  }
+
+
   const handleLogin = async () => {
     console.log("handleLogin")
     if (!rutOrCode || !password) {
@@ -301,8 +467,9 @@ const Login = () => {
           // const ultimoLogueado = user.sesion2.cargar(1)
           // console.log("ultimoLogueado", ultimoLogueado)
           UsersOffline.doLoginInLocal(user, (userLocal) => {
+            console.log("iniciando sesion con usuario", System.clone(userLocal))
             updateUserData(userLocal);
-            OfflineAutoIncrement.saveIfNotHasInSesion(userLocal)
+            // OfflineAutoIncrement.saveIfNotHasInSesion(userLocal)
             if (ModelConfig.get("afterLogin") == TiposPasarela.PREVENTA) {
               navigate("/pre-venta");
             } else {
@@ -329,7 +496,10 @@ const Login = () => {
       // Actualizar userData después del inicio de sesión exitoso
       updateUserData(info.responseUsuario);
 
-      OfflineAutoIncrement.saveInSesion(info.responseUsuario)
+      OfflineAutoIncrement.getInstance().actualizarPropEnSesion("idTurno", info.responseUsuario.idTurno, () => {
+      }, () => {
+      })
+      console.log("OfflineAutoIncrement.loadFromServer..")
       // OfflineAutoIncrement.saveIfNotHasInSesion(info.responseUsuario)
       UsersOffline.add({ ...info.responseUsuario, clave: password })
 
@@ -339,100 +509,7 @@ const Login = () => {
         navigate("/pre-venta");
       } else {
         navigate("/punto-venta");
-
-
-        // CHEQUEAR TURNO DE LA APP
-        var appSes = new StorageSesion("app_shop")
-
-        if (appSes.hasOne()) {
-          Atudepa.preparar(() => {
-
-
-            const asignaFuncionPedidos = () => {
-              Atudepa.nuevoPedidoFuncion = (peds) => {
-                console.log("check nuevos pedidos login", peds)
-                Atudepa.checkNuevosPedidos = false
-
-                new LoopProperties(peds, (prop, value, looper) => {
-                  // console.log("pedido..", peds[prop])
-                  if (peds[prop].status_id == EstadosPedidosApp.COMPRADO) {
-                    Atudepa.imprimir(peds[prop], createQrString, info.responseUsuario, showAlert, showConfirm, () => {
-                      // alert("siguiente");
-                      setTimeout(() => {
-                        looper.next()
-                      }, 1000);
-                    })
-
-                    Atudepa.cambiarEstadosPedidos([
-                      peds[prop].id
-                    ], EstadosPedidosApp.PREPARANDO, () => {
-                    }, () => { })
-                  } else {
-                    looper.next()
-                  }
-
-                }, () => {
-                  // console.log("termino el ciclo")
-                  Atudepa.checkNuevosPedidos = true
-                  // cargarPedidos()
-                })
-              }
-            }
-            Atudepa.checkTurno((resp) => {
-              showMessage("Turno de la app ya iniciado")
-              // if (resp.info.paused) {
-              //   setPaused(true)
-              // }
-              hideLoading()
-              asignaFuncionPedidos()
-              Atudepa.checkNuevosPedidos = true
-              Atudepa.iniciarCiclo()
-            }, () => {
-
-              if (!ModelConfig.get("trabajarConApp")) {
-                return
-              }
-
-
-              showConfirm("Abrir Turno de la app?", () => {
-                // console.log("abiendo turno")
-
-                const infoComApp = appSes.cargarGuardados()[0]
-                // console.log("infoComApp", infoComApp)
-                var desde = dayjs().format("YYYY-MM-DD") + " " + infoComApp.time_start
-
-                var hasta = dayjs()
-                if (infoComApp.time_start > infoComApp.time_end) {
-                  const horaActual = dayjs().format("HH:mm")
-                  if (horaActual < infoComApp.time_start) {
-                    var desde = dayjs().subtract(1, 'day')
-                    var desde = desde.format("YYYY-MM-DD") + " " + infoComApp.time_start
-                  } else {
-                    hasta = hasta.add(1, 'day')
-                  }
-                }
-                hasta = hasta.format("YYYY-MM-DD") + " " + infoComApp.time_end
-
-                // console.log("desde", desde)
-                // console.log("hasta", hasta)
-                Atudepa.abrirTurno(
-                  desde,
-                  hasta,
-                  1,
-                  (resp) => {
-                    showMessage("Turno abierto correctamente")
-                    asignaFuncionPedidos()
-                    Atudepa.checkNuevosPedidos = true
-                    Atudepa.iniciarCiclo()
-                  }, showMessage)
-
-              })
-            })
-          }, showMessageLoading)
-
-        }
-
-
+        checkTurnoApp(info)
       }
       hideLoading()
     }
@@ -506,13 +583,9 @@ const Login = () => {
         <GeneralElements />
         <GeneralElements2 />
 
-
-
-
         <Grid item xs={12} sm={12} md={12} lg={12} sx={{
           margin: "0 auto",
           textAlign: "center"
-
         }}>
           <img src={Logo} style={{
             width: "200px",
@@ -542,21 +615,17 @@ const Login = () => {
           )}
         </Grid>
         <Grid item xs={12} sm={12} md={12} lg={12} sx={{
-          margin: "0 auto",
-          // backgroundColor:"red",
           textAlign: "center"
         }}>
-          <div style={{
-            textAlign: "center",
+          <CardSemaforo style={{
             display: "inline-block",
             marginTop: "-25px",
-            width: "300px",
-          }}>
-            <CardSemaforo />
-          </div>
+            width: "400px"
+          }}
+            onGetConection={() => { setWithConection(true) }}
+            onLostConection={() => { setWithConection(false) }}
+          />
         </Grid>
-
-
 
         <Grid item xs={12} sm={12} md={2} lg={2}>
           <Typography>{" "}</Typography>
@@ -656,12 +725,6 @@ const Login = () => {
           />
         </Grid>
 
-
-
-        <ReconectarBalanza
-          openDialog={verPantallaReconectar}
-          setOpenDialog={setverPantallaReconectar}
-        />
 
 
 

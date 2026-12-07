@@ -3,6 +3,8 @@ import ModelSingleton from './ModelSingleton.ts';
 import User from './User.ts';
 import System from '../Helpers/System.ts';
 import StorageSesion from '../Helpers/StorageSesion.ts';
+import ModelConfig from './ModelConfig.ts';
+import EndPoint from './EndPoint.ts';
 
 class OfflineAutoIncrement extends ModelSingleton {
 
@@ -113,10 +115,21 @@ class OfflineAutoIncrement extends ModelSingleton {
           const hst = parseFloat(System.getProp(me, "nFolioBoletaHasta"))
           const df = hst - dsd
           if (df <= OfflineAutoIncrement.DIFERENCIA_SOLICITAR_FOLIOS) {
-            //pedir mas folios
-
+            callbackWrong("ErrorFolio: Se agotaron los folios de boletas.")
           }
         }, () => { })
+      } else if (prop == "nFolioBoletaExenta") {
+        const dsd = me[prop] ?? 0
+        me.loadFromSesion("nFolioBoletaExentaHasta", () => {
+          // console.log("antes de cambiar esta asi", System.clone(me))
+          const hst = parseFloat(System.getProp(me, "nFolioBoletaExentaHasta"))
+          const df = hst - dsd
+          if (df <= OfflineAutoIncrement.DIFERENCIA_SOLICITAR_FOLIOS) {
+            callbackWrong("ErrorFolio: Se agotaron los folios de boletas excentas.")
+          }
+        }, () => { })
+
+
       }
       // console.log("despues de cambiar queda asi", System.clone(me))
       callbackOk(System.getProp(me, prop))
@@ -133,7 +146,25 @@ class OfflineAutoIncrement extends ModelSingleton {
     infoSesion[prop] = System.getProp(me, prop)
     // console.log("infoSesion antes de guardar", System.clone(infoSesion))
     const rs = OfflineAutoIncrement.saveInSesion(infoSesion)
-    // console.log("rs", rs)
+    console.log("rs", rs)
+    console.log("callbackOk", callbackOk)
+    if (rs) {
+      callbackOk()
+    } else {
+      callbackWrong("No se pudo guardar en sesion")
+    }
+  }
+
+  actualizarPropEnSesion(propName: string, propValue: any, callbackOk: any, callbackWrong: any) {
+    // console.log("this esta asi", me)
+    const infoSesion = OfflineAutoIncrement.getFromSesion()
+    console.log("infoSesion", infoSesion)
+    if (!infoSesion) return callbackWrong("No se pudo cargar la informacion de la sesion")
+    infoSesion[propName] = propValue
+    // console.log("infoSesion antes de guardar", System.clone(infoSesion))
+    const rs = OfflineAutoIncrement.saveInSesion(infoSesion)
+    console.log("rs", rs)
+    console.log("callbackOk", callbackOk)
     if (rs) {
       callbackOk()
     } else {
@@ -153,6 +184,96 @@ class OfflineAutoIncrement extends ModelSingleton {
 
     return hashRs
   }
+
+
+  static getByDte(arr: any, dte: number) {
+    var found: any = null
+    arr.forEach((item: any) => {
+      if (item.codigoDte == dte && found === null) {
+        found = item
+      }
+    })
+
+    return found
+  }
+
+  static async loadFromServer(idTurno: number | null, callbackOk: any, callbackWrong: any) {
+    const configs = ModelConfig.get()
+    var url = configs.urlBase
+      + "/api/Cajas/ObtenerFolios"
+
+    url += "?CodigoSucursal=" + ModelConfig.get("sucursal")
+    url += "&PuntoVenta=" + ModelConfig.get("puntoVenta")
+
+
+    EndPoint.sendGet(url, (responseData: any, response: any) => {
+      console.log("ok.. data", responseData)
+
+      var infoGuardar: any = {}
+      if (idTurno !== null) infoGuardar.idTurno = idTurno
+
+      const infoBoletas = this.getByDte(responseData, 39)
+
+      var nfolioBoletaOk = false
+      if (infoBoletas) {
+        infoGuardar.nFolioBoleta = infoBoletas.folioActual
+        infoGuardar.nFolioBoletaHasta = infoBoletas.
+          nfolioBoletaOk = true
+      } else {
+        infoGuardar.nFolioBoleta = 0
+        infoGuardar.nFolioBoletaHasta = 1000
+      }
+
+      if (!nfolioBoletaOk && infoGuardar.nFolioBoleta > 9) {
+        nfolioBoletaOk = true
+      }
+
+      const infoBoletasExentas = this.getByDte(responseData, 41)
+      if (infoBoletasExentas) {
+        infoGuardar.nFolioBoletaExenta = infoBoletasExentas.folioActual
+        infoGuardar.nFolioBoletaExentaHasta = infoBoletasExentas.folioHasta
+      } else {
+        infoGuardar.nFolioBoletaExenta = 0
+        infoGuardar.nFolioBoletaExentaHasta = 1000
+      }
+
+      const infoFacturas = this.getByDte(responseData, 33)
+      if (infoFacturas) {
+        infoGuardar.nFolioFactura = infoFacturas.folioActual
+        infoGuardar.nFolioFacturaHasta = infoFacturas.folioHasta
+      } else {
+        infoGuardar.nFolioFactura = 0
+        infoGuardar.nFolioFacturaHasta = 1000
+      }
+
+      const infoTickets = this.getByDte(responseData, 0)
+      if (infoTickets) {
+        infoGuardar.nFolioTicket = infoTickets.folioActual
+        infoGuardar.nFolioTicketHasta = infoTickets.folioHasta
+      } else {
+        infoGuardar.nFolioTicket = 0
+        infoGuardar.nFolioTicketHasta = 1000
+      }
+
+      const infoGuiaDespachos = this.getByDte(responseData, 52)
+      if (infoGuiaDespachos) {
+        infoGuardar.nFolioGuiaDespacho = infoGuiaDespachos.folioActual
+        infoGuardar.nFolioGuiaDespachoHasta = infoGuiaDespachos.folioHasta
+      } else {
+        infoGuardar.nFolioGuiaDespacho = 0
+        infoGuardar.nFolioGuiaDespachoHasta = 1000
+      }
+
+      console.log("infoGuardar", infoGuardar)
+      OfflineAutoIncrement.saveInSesion(infoGuardar)
+      callbackOk(infoGuardar, nfolioBoletaOk)
+      // callbackOk(response.data.categorias, response);
+    }, (er: any) => {
+      console.log("err", er)
+      callbackWrong(er)
+    })
+  }
+
 
 };
 

@@ -47,6 +47,8 @@ import dayjs from "dayjs";
 import OrdenListado from "../../definitions/OrdenesListado";
 import ModosTrabajoConexion from "../../definitions/ModosConexion";
 import Ofertas from "../../Models/Ofertas";
+import BalanzaDigi from "../../Models/BalanzaDigi";
+import { ModosLecturaDigi } from "../../definitions/BaseConfig";
 
 const BoxProducts = ({ }) => {
   const {
@@ -75,10 +77,11 @@ const BoxProducts = ({ }) => {
     addNewProductFromCode,
     hideLoading,
     showLoading,
-
+    focusSearchInput,
     searchInputRef,
     descuentos,
-    setDescuentos
+    setDescuentos,
+    showAlert
   } = useContext(SelectedOptionsContext);
 
 
@@ -92,9 +95,11 @@ const BoxProducts = ({ }) => {
   const [paginaBusqueda, setPaginaBusqueda] = useState(0);
   const [cantidadPaginasBusqueda, setCantidadPaginasBusqueda] = useState(0);
 
-  const focusSearchInput = () => {
-    System.darFocoEnBuscar(searchInputRef)
-  }
+  const balanzaDigi = BalanzaDigi.getInstance()
+
+  useEffect(() => {
+    BalanzaDigi.cargarVales()
+  }, [])
 
 
   const aplicarOfertas = () => {
@@ -144,7 +149,7 @@ const BoxProducts = ({ }) => {
 
     if (codigoBusqueda.length % 13 == 0) {
 
-      showLoading("Cargando los productos de la balanza")
+      // showLoading("Cargando los productos de la balanza")
       var tx = codigoBusqueda.replaceAll("\r", "")
 
       // var partes = tx.split("\n")
@@ -201,8 +206,9 @@ const BoxProducts = ({ }) => {
               })
           } else {
             //codigo no coincide con codigo de balanza configurado
-            showMessage("Producto No encontrado");
-            procesarNoEncontrado(parte)
+            // showMessage("Producto No encontrado");
+            // procesarNoEncontrado(parte)
+            buscarDigi(parte)
           }
 
 
@@ -231,6 +237,25 @@ const BoxProducts = ({ }) => {
     }
   }
 
+
+  const buscarDigi = (codigoEscaneado) => {
+    BalanzaDigi.buscarProductosEnVale(codigoEscaneado, (prods, valeDigiBuscado, balanzaIndex) => {
+      prods.forEach((prod) => {
+        BalanzaDigi.agregarUsadoAProducto(prod, valeDigiBuscado, balanzaIndex)
+        addToSalesData(prod)
+      })
+    }, (er) => {
+      if (er == "") {
+        showMessage("Producto No encontrado");
+      } else {
+        showMessage(er);
+      }
+      if (er != "El vale ya fue usado") {
+        procesarNoEncontrado(codigoEscaneado)
+      }
+    })
+  }
+
   const buscarValoresBalanza = (codigoBusqueda) => {
     // console.log("buscarValoresBalanza")
 
@@ -241,7 +266,7 @@ const BoxProducts = ({ }) => {
 
     if (codigoBusqueda.length % 13 == 0) {
 
-      showLoading("Cargando los productos de la balanza")
+      // showLoading("Cargando los productos de la balanza")
       var tx = codigoBusqueda.replaceAll("\r", "")
 
       // var partes = tx.split("\n")
@@ -328,6 +353,7 @@ const BoxProducts = ({ }) => {
 
 
     Product.getInstance().findByCodigoBarras({ codigoProducto: codigoBusqueda }, (products, response) => {
+      // console.log("Respuesta de findByCodigoBarras", products, "...y...", response);
       // console.log("Respuesta de la IdBYCODIGO:", response.data);
       // console.log("Cantidad registros:", response.data.cantidadRegistros);
 
@@ -344,7 +370,7 @@ const BoxProducts = ({ }) => {
         // setProductByCodigo(productoEncontrado);
         // setTextSearchProducts("");
         setShowTecladoBuscar(false)
-        focusSearchInput()
+        focusSearchInput(searchInputRef)
       } else {
 
         buscarValoresBalanza(codigoBusqueda)
@@ -678,7 +704,7 @@ const BoxProducts = ({ }) => {
     setTextSearchProducts("")
     setShowTecladoBuscar(false)
 
-    focusSearchInput()
+    focusSearchInput(searchInputRef)
   };
 
 

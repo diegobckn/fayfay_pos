@@ -32,6 +32,7 @@ const TouchInputNumber = ({
   onEnter = () => { },
   isDecimal = false,
   isRut = false,
+  style = {},
 }) => {
 
   const {
@@ -68,8 +69,11 @@ const TouchInputNumber = ({
         }}
 
         isDecimal={isDecimal}
+        style={style}
 
-        endAdornment={<InputAdornment position="end">
+        endAdornment={<InputAdornment
+          position="end"
+        >
           <Button onClick={() => {
             setShowModalTeclado(true)
           }}>

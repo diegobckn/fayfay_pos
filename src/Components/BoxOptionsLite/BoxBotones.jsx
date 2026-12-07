@@ -6,6 +6,8 @@ import {
   Box,
 } from "@mui/material";
 import { SelectedOptionsContext } from "../Context/SelectedOptionsProvider";
+import { ProviderModalesContext } from "../Context/ProviderModales";
+
 import MainButton from "../Elements/MainButton";
 import ScreenDialogCreateClient from "../ScreenDialog/CreateClient";
 import ScreenDialogShowFamilies from "../ScreenDialog/ShowFamilies";
@@ -21,6 +23,8 @@ import CierreCaja from "../ScreenDialog/CierreCaja";
 import UserEvent from "../../Models/UserEvent";
 import System from "../../Helpers/System";
 import BusquedaRapidaOfertas from "../ScreenDialog/BusquedaRapidaOfertas";
+import SalesOffline from "../../Models/SalesOffline";
+import ModelConfig from "../../Models/ModelConfig";
 
 
 const BoxBotones = () => {
@@ -37,9 +41,16 @@ const BoxBotones = () => {
     showMessage,
     showAlert,
     searchInputRef,
-
+    focusSearchInput,
     suspenderYRecuperar,
   } = useContext(SelectedOptionsContext);
+
+  const {
+    pedirSupervision,
+
+  } = useContext(ProviderModalesContext);
+
+
   const [openScreenCreateClient, setOpenScreenCreateClient] = useState(false);
   const [showFamiliasDialog, setShowFamiliasDialog] = useState(false);
   const [showFastSearchDialog, setShowFastSearchDialog] = useState(false);
@@ -54,45 +65,48 @@ const BoxBotones = () => {
   const [showScreenCierreCaja, setShowScreenCierreCaja] = useState(false)
   const [verOfertas, setVerOfertas] = useState(false)
 
-  const focusSearchInput = () => {
-    System.darFocoEnBuscar(searchInputRef)
-  }
 
   return (
     <Paper
       elevation={3}
       style={{
         backgroundColor: "#859398",
-        padding: "10px",
+        padding: "0",
+        height: "20vh",
         width: "100%",
         // height:"200px"
       }}
     >
 
 
-      <Grid container spacing={2} >
+      <Grid container spacing={0} >
 
         <Grid item xs={12}>
-          <Grid container spacing={2}>
+          <Grid container spacing={0} sx={{
+            padding: "0.25% 0 0 0",
+            height: "10vh",
+          }}>
 
 
             <MainButton textButton="Borrar" actionButton={() => {
+              pedirSupervision("borrar ventas", () => {
+                if (salesData.length < 1) {
+                  showAlert("Borrar ventas", "No hay ventas", () => {
+                    focusSearchInput(searchInputRef)
+                  })
+                  return
+                }
 
-              if (salesData.length < 1) {
-                showAlert("No hay ventas")
-                focusSearchInput()
-                return
-              }
-
-              var txtVentas = "las ventas";
-              if (salesData.length == 1) txtVentas = "la venta"
-              showConfirm("Borrar " + txtVentas + "?", () => {
-                setShowLoadingDialogWithTitle("Borrando...", true);
-                clearSalesData();
-                hideLoadingDialog()
-                focusSearchInput()
-              }, () => {
-                focusSearchInput()
+                var txtVentas = "las ventas";
+                if (salesData.length == 1) txtVentas = "la venta"
+                showConfirm("Borrar " + txtVentas + "?", () => {
+                  setShowLoadingDialogWithTitle("Borrando...", true);
+                  clearSalesData();
+                  hideLoadingDialog()
+                  focusSearchInput(searchInputRef)
+                }, () => {
+                  focusSearchInput(searchInputRef)
+                })
               })
             }} />
 
@@ -101,7 +115,7 @@ const BoxBotones = () => {
               setOpenDialog={(val) => {
                 setShowFamiliasDialog(val)
                 if (!val) {
-                  focusSearchInput()
+                  focusSearchInput(searchInputRef)
                 }
               }}
             />
@@ -113,7 +127,7 @@ const BoxBotones = () => {
               setOpenDialog={(val) => {
                 setShowScreenSuspend(val)
                 if (!val) {
-                  focusSearchInput()
+                  focusSearchInput(searchInputRef)
                 }
               }}
             />
@@ -123,7 +137,7 @@ const BoxBotones = () => {
               setOpenDialog={(val) => {
                 setShowScreenRecuperar(val)
                 if (!val) {
-                  focusSearchInput()
+                  focusSearchInput(searchInputRef)
                 }
               }}
             />
@@ -131,7 +145,7 @@ const BoxBotones = () => {
             <MainButton textButton="Suspender Venta" actionButton={() => {
               if (salesData.length < 1) {
                 showMessage("No hay ventas")
-                focusSearchInput()
+                focusSearchInput(searchInputRef)
                 return
               }
               setShowScreenSuspend(true)
@@ -151,7 +165,7 @@ const BoxBotones = () => {
               setOpenDialog={(val) => {
                 setShowScreenDevolucion(val)
                 if (!val) {
-                  focusSearchInput()
+                  focusSearchInput(searchInputRef)
                 }
               }}
             />
@@ -168,7 +182,7 @@ const BoxBotones = () => {
               setOpenDialog={(val) => {
                 setShowScreenCierreCaja(val)
                 if (!val) {
-                  focusSearchInput()
+                  focusSearchInput(searchInputRef)
                 } else {
                   UserEvent.send({
                     name: "apreto boton 'Cerrar caja'",
@@ -178,6 +192,12 @@ const BoxBotones = () => {
             />
 
             <MainButton textButton="Cerrar caja" actionButton={() => {
+              const lsOff = SalesOffline.getInstance().loadFromSesion()
+              if (lsOff.length > 0) {
+                showAlert("Para cerrar la caja debe enviar todas las ventas offline.")
+                return
+              }
+
               setShowScreenCierreCaja(true)
             }} />
 
@@ -185,16 +205,20 @@ const BoxBotones = () => {
         </Grid>
       </Grid>
 
-      <Grid container spacing={2} >
+      <Grid container spacing={0} >
         <Grid item xs={12}>
-          <Grid container spacing={2}>
+          <Grid container spacing={0} sx={{
+            padding: "0",
+            height: "10vh",
+          }}>
+
 
 
             <ScreenIngreso openDialog={showScreenIngreso}
               setOpenDialog={(val) => {
                 setShowScreenIngreso(val)
                 if (!val) {
-                  focusSearchInput()
+                  focusSearchInput(searchInputRef)
                 } else {
                   UserEvent.send({
                     name: "apreto boton 'Ingresos'",
@@ -210,7 +234,7 @@ const BoxBotones = () => {
               setOpenDialog={(val) => {
                 setShowScreenRetiro(val)
                 if (!val) {
-                  focusSearchInput()
+                  focusSearchInput(searchInputRef)
                 } else {
                   UserEvent.send({
                     name: "apreto boton 'Retiros'",
@@ -226,7 +250,7 @@ const BoxBotones = () => {
               setOpenDialog={(val) => {
                 setShowFastSearchDialog(val)
                 if (!val) {
-                  focusSearchInput()
+                  focusSearchInput(searchInputRef)
                 }
               }}
             />
@@ -242,7 +266,7 @@ const BoxBotones = () => {
               setOpenDialog={(val) => {
                 setShowProductoAbierto(val)
                 if (!val) {
-                  focusSearchInput()
+                  focusSearchInput(searchInputRef)
                 }
               }}
             />
@@ -254,7 +278,7 @@ const BoxBotones = () => {
               setOpenDialog={(val) => {
                 setOpenScreenCreateClient(val)
                 if (!val) {
-                  focusSearchInput()
+                  focusSearchInput(searchInputRef)
                 }
               }}
             />
@@ -264,7 +288,7 @@ const BoxBotones = () => {
               setOpenDialog={(val) => {
                 setShowScreenConfig(val)
                 if (!val) {
-                  focusSearchInput()
+                  focusSearchInput(searchInputRef)
                 } else {
                   UserEvent.send({
                     name: "apreto boton 'Config'",
@@ -272,7 +296,16 @@ const BoxBotones = () => {
                 }
               }}
             />
-            <MainButton textButton="Config" actionButton={() => { setShowScreenConfig(true) }} />
+            <MainButton textButton="Config" actionButton={() => {
+              var pedirAutorizacion = ModelConfig.get("pedirAutorizacionParaConfig")
+              if (!pedirAutorizacion) {
+                setShowScreenConfig(true)
+                return
+              }
+              pedirSupervision("abrir config", () => {
+                setShowScreenConfig(true)
+              })
+            }} />
 
           </Grid>
         </Grid>

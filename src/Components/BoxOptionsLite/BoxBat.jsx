@@ -48,8 +48,8 @@ import { RemoveCircleOutline } from "@mui/icons-material";
 import DeleteIcon from "@mui/icons-material/Delete";
 
 const BoxBat = ({
-    
-  }) => {
+
+}) => {
   const {
     userData,
     salesData,
@@ -88,24 +88,41 @@ const BoxBat = ({
   } = useContext(SelectedOptionsContext);
 
 
-  
-  const descargaBatEdge = function() {
+  const contenidoBat = function () {
     const urlActual = window.location.href
-    // var contenido = `start /B "" "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe" --kiosk-printing ` + urlActual + ` --edge-kiosk-type=public-browsing`;
-    var contenido = `start /B "" "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe" --app="` + urlActual + `" --kiosk-printing --new-window --user-data-dir="%temp%\\kiosco_sesion"`;
-    descargarDoc("EasyPos-Edge.bat", contenido);
-  
+    var contenido = ""
+    contenido += "@echo off\n"
+    contenido += "taskkill /F /IM chrome.exe /T > nul 2>&1\n"
+    contenido += "timeout /t 2 /nobreak > nul\n"
+    contenido += "\n"
+    contenido += ":: IMPORTANTE: Cambié la ruta del perfil a una fija para que no te pida permisos cada vez\n"
+    contenido += "start \"\" \"{{navegador}}\" ^\n"
+    contenido += "--app=\"" + urlActual + "\" ^\n"
+    contenido += "--user-data-dir=\"C:\ChromePOS_Data\" ^\n"
+    contenido += "--unsafely-treat-insecure-origin-as-secure=\"ws://localhost:8765,http://*.somee.com\" ^\n"
+    contenido += "--allow-running-insecure-content ^\n"
+    contenido += "--ignore-certificate-errors ^\n"
+    contenido += "--kiosk-printing ^\n"
+    contenido += "--no-first-run ^\n"
+    contenido += "--start-maximized\n"
+    contenido += "\n"
+    contenido += "exit\n"
+    return contenido
   }
 
-  const descargaBatChrome = function() {
-    const urlActual = window.location.href
-    // var contenido = `start /B "" "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --kiosk-printing ` + urlActual + ` --edge-kiosk-type=public-browsing`;
-    var contenido = `start /B "" "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --app="` + urlActual + `" --kiosk-printing --new-window --user-data-dir="%temp%\\kiosco_sesion"`;
-    descargarDoc("EasyPos-Chrome.bat", contenido);
-  
+  const descargaBatEdge = function () {
+    const direccionNavegador = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
+    var contenido = contenidoBat().replace("{{navegador}}", direccionNavegador)
+    descargarDoc("EasyPos-Edge.bat", contenido);
   }
-  
-  const descargarDoc = function(filename, data) {
+
+  const descargaBatChrome = function () {
+    const direccionNavegador = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+    var contenido = contenidoBat().replace("{{navegador}}", direccionNavegador)
+    descargarDoc("EasyPos-Chrome.bat", contenido);
+  }
+
+  const descargarDoc = function (filename, data) {
     var blob = new Blob([data], {
       type: 'text/plain'
     });
@@ -120,36 +137,36 @@ const BoxBat = ({
       document.body.removeChild(elem);
     }
   }
-  
+
   // OBSERVERS
 
 
   return (
     <Grid item xs={12} sm={12} md={12} lg={12} sx={{
-      marginTop:"20px",
-      border:"1px solid #ccc",
-      padding:"10px",
-      textAlign:"center"
+      marginTop: "20px",
+      border: "1px solid #ccc",
+      padding: "10px",
+      textAlign: "center"
     }}>
       <Typography>Descargar Bat</Typography>
       <Button sx={{
-        backgroundColor:"#5315EE",
-        color:"white",
-        border:"2px solid blue",
-        margin:"0 5px",
+        backgroundColor: "#5315EE",
+        color: "white",
+        border: "2px solid blue",
+        margin: "0 5px",
         "&:hover": {
-          backgroundColor:"#9671F4",
-          color:"black",
+          backgroundColor: "#9671F4",
+          color: "black",
         }
       }} onClick={descargaBatEdge}>Edge</Button>
 
       <Button sx={{
-        backgroundColor:"#368A0F",
-        color:"white",
-        border:"2px solid darkgreen",
+        backgroundColor: "#368A0F",
+        color: "white",
+        border: "2px solid darkgreen",
         "&:hover": {
-          color:"black",
-          backgroundColor:"#5FF14F",
+          color: "black",
+          backgroundColor: "#5FF14F",
         }
       }} onClick={descargaBatChrome}>Chrome</Button>
     </Grid>

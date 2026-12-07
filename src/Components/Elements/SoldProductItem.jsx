@@ -20,6 +20,7 @@ import Validator from "../../Helpers/Validator";
 import ProductSold from "../../Models/ProductSold";
 import AsignarPeso from "../ScreenDialog/AsignarPeso";
 import BotonAgregarQuitar from "./BotonAgregarQuitar";
+import AsignarPrecio from "../ScreenDialog/AsignarPrecio";
 
 const SoldProductItem = ({
   itemIndex,
@@ -47,12 +48,15 @@ const SoldProductItem = ({
 
     hideLoading,
     showLoading,
-    focusSearchInput
+    focusSearchInput,
+    searchInputRef
 
   } = useContext(SelectedOptionsContext);
   const {
     pedirSupervision
   } = useContext(ProviderModalesContext);
+
+  const [cambiandoPrecio, setCambiandoPrecio] = useState(false);
 
   const changeQuantity = (newQuantity) => {
     // console.log("changeQuantity..newQuantity", newQuantity)
@@ -89,7 +93,7 @@ const SoldProductItem = ({
     }
     changeQuantity(newQuantity)
 
-    // focusSearchInput()
+    // focusSearchInput(searchInputRef)
   }
 
 
@@ -97,7 +101,7 @@ const SoldProductItem = ({
     const newQuantity = parseInt(product.cantidad - 1);
     if (newQuantity < 1) return
     changeQuantity(newQuantity)
-    focusSearchInput()
+    focusSearchInput(searchInputRef)
   }
 
   const addQuantity = () => {
@@ -105,13 +109,13 @@ const SoldProductItem = ({
     const newQuantity = parseInt(product.cantidad + 1);
     changeQuantity(newQuantity)
 
-    focusSearchInput()
+    focusSearchInput(searchInputRef)
   }
 
   const confirmarEliminar = () => {
     removeFromSalesData(itemIndex)
     showMessage("Eliminado " + salesData[itemIndex].description)
-    focusSearchInput()
+    focusSearchInput(searchInputRef)
   }
 
   const handleRemoveFromSalesData = () => {
@@ -135,7 +139,7 @@ const SoldProductItem = ({
       }
 
     }, () => {
-      focusSearchInput()
+      focusSearchInput(searchInputRef)
     })
   }
 
@@ -155,7 +159,7 @@ const SoldProductItem = ({
       }
     })
 
-    focusSearchInput()
+    focusSearchInput(searchInputRef)
 
   }
 
@@ -195,7 +199,7 @@ const SoldProductItem = ({
               openDialog={showTecladoQuantity}
               setOpenDialog={(v) => {
                 if (!v) {
-                  focusSearchInput()
+                  focusSearchInput(searchInputRef)
                 }
                 setShowTecladoQuantity(v)
               }}
@@ -412,7 +416,43 @@ const SoldProductItem = ({
 
         </TableCell>
         <TableCell sx={{ fontSize: "20px" }}>
-          ${System.formatMonedaLocal(product.precioVenta, false)}
+
+          <AsignarPrecio
+            openDialog={cambiandoPrecio}
+            setOpenDialog={setCambiandoPrecio}
+            title={"Cambiar precio"}
+            product={product}
+            onAsignPrice={(newPrice) => {
+              console.log("product", product)
+              product.precioVenta = newPrice
+              product.updateSubtotal()
+              const newSalesData = [...sales.products]
+              newSalesData[itemIndex] = product
+              sales.products = newSalesData
+
+              setSalesData([...sales.products])
+              setGrandTotal(sales.getTotal())
+
+              sales.sesionProducts.guardar(sales.products)
+            }}
+
+            cancelButtonLabel="No modificar"
+          />
+
+          <div style={{
+            "display": "inline-block"
+          }} onClick={() => {
+            const puedeCambiarPrecio = ModelConfig.get("puedeCambiarPrecio")
+            console.log("click en precio")
+            if (puedeCambiarPrecio) {
+              console.log("puede cambiar precio")
+              setCambiandoPrecio(true)
+            } else {
+              console.log("no puede cambiar precio")
+            }
+          }}>
+            ${System.formatMonedaLocal(product.precioVenta, false)}
+          </div>
           <br />
           <p style={{
             fontSize: "15px"

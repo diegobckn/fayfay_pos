@@ -6,9 +6,15 @@ import dayjs from 'dayjs';
 import Conexion from '../../Models/Conexion';
 
 export default function ({
+  style = {
+
+  },
+
+  onGetConection = () => { },
+  onLostConection = () => { }
 }) {
 
-  const INTERVAL = 5 * 60 * 1000
+  const INTERVAL = 10 * 1000
 
   const [estado, setEstado] = useState(null)
   const [intControl, setIntControl] = useState(null)
@@ -18,15 +24,19 @@ export default function ({
   const fetchData = async () => {
     Conexion.getFromServer(() => {
       setEstado(1)
+      onGetConection()
       setultimoCheck(dayjs().format("HH:mm") + "hs")
     }, (err) => {
       setEstado(0)
+      onLostConection()
       setultimoCheck(dayjs().format("HH:mm") + "hs")
     })
   };
 
   useEffect(() => {
-    fetchData()
+    setTimeout(() => {
+      fetchData()
+    }, 2000);
     if (intControl === null) {
       setIntControl(setInterval(() => {
         fetchData()
@@ -35,28 +45,26 @@ export default function ({
   }, [])
 
   return (
-    <Card>
-      <CardContent>
-        <Typography variant="body-md">Conexion</Typography>
-        {estado !== null && (
-          <Typography variant="p"
-            sx={{
-              padding: "10px",
-              margin: "10px",
-              backgroundColor: (estado ? "#01E401" : "#FF0033"),
-              color: "#fff",
-              borderRadius: "5px"
-            }}
-          >{estado ? "CONECTADO" : "SIN CONEXION"}
-            <Typography sx={{
-              margin: "0 10px"
-            }}
-              variant='span'>
-              {ultimoCheck}
-            </Typography>
+    <div style={{ style }}>
+      {/* <Typography variant="body-md">Conexion</Typography> */}
+      {estado !== null && (
+        <Typography variant="p"
+          sx={{
+            padding: "10px",
+            margin: "10px",
+            backgroundColor: (estado ? "#01E401" : "#FF0033"),
+            color: "#fff",
+            borderRadius: "5px"
+          }}
+        >{estado ? "CONECTADO" : "SIN CONEXION"}
+          <Typography sx={{
+            margin: "0 10px"
+          }}
+            variant='span'>
+            {ultimoCheck}
           </Typography>
-        )}
-      </CardContent>
-    </Card>
+        </Typography>
+      )}
+    </div>
   );
 }

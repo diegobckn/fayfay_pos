@@ -43,7 +43,10 @@ const SeleccionarProductos = ({
   openDialog,
   setOpenDialog,
   productosSeleccionados,
-  setProductosSeleccionados
+  setProductosSeleccionados,
+
+  onConfirm = (prods) => { },
+  txtButtonConfirm = "Confirmar"
 }) => {
 
   const {
@@ -195,15 +198,6 @@ const SeleccionarProductos = ({
             agregarLosPesables()
           }} />
 
-        <SmallDangerButton
-          style={{
-            width: "inherit",
-            height: "60px"
-          }}
-          textButton={"Quitar todos"}
-          actionButton={() => {
-            setProductosSeleccionados([])
-          }} />
 
         <SmallButton
           style={{
@@ -214,6 +208,31 @@ const SeleccionarProductos = ({
           actionButton={() => {
             setVerSeleccionarProducto(true)
           }} />
+
+          <SmallDangerButton
+            style={{
+              width: "inherit",
+              height: "60px"
+            }}
+            isDisabled={productosSeleccionados.length < 1}
+            textButton={"Quitar todos"}
+            actionButton={() => {
+              setProductosSeleccionados([])
+            }} />
+            
+        <SmallButton
+          textButton={txtButtonConfirm}
+          actionButton={() => {
+            onConfirm(productosSeleccionados)
+            setOpenDialog(false)
+          }}
+          isDisabled={productosSeleccionados.length < 1}
+          style={{
+            width: "inherit",
+            height: "60px",
+            marginRight: "100px !important"
+          }}
+        />
 
 
         <Button onClick={() => {

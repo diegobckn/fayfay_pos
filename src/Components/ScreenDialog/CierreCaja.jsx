@@ -21,6 +21,7 @@ import SendingButton from "../Elements/SendingButton";
 import { useNavigate } from "react-router-dom";
 import Printer from "../../Models/Printer";
 import UserEvent from "../../Models/UserEvent";
+import PasarelaPago from "../../Models/PasarelaPago";
 
 const CierreCaja = ({ openDialog, setOpenDialog }) => {
 
@@ -67,10 +68,15 @@ const CierreCaja = ({ openDialog, setOpenDialog }) => {
       console.log("info de cierre cargada correctamente");
       console.log(info);
     }, () => {
-      showMessage(
-        "Hubo un problema de conexión." +
-        " Solicitar al administrador para hacer el cierre administrativo.");
-      setOpenDialog(false)
+      setInfoCierre({
+        arqueoCajaById: {
+          totalSistema: 0
+        }
+      })
+      // showMessage(
+      //   "Hubo un problema de conexión." +
+      //   " Solicitar al administrador para hacer el cierre administrativo.");
+      // setOpenDialog(false)
     })
   }
 
@@ -145,7 +151,9 @@ const CierreCaja = ({ openDialog, setOpenDialog }) => {
 
     const cerrarCaja = new CerrarCaja()
 
-    showLoading("Carrando la caja")
+    console.log("preparando para hacer cierre")
+    console.log("enviando", data)
+    showLoading("Cerrando la caja...")
     cerrarCaja.enviar(data, (res) => {
       showMessage("Caja cerrada correctamente.");
 
@@ -161,6 +169,16 @@ const CierreCaja = ({ openDialog, setOpenDialog }) => {
       clearSessionData();
       navigate("/login");
       setOpenDialog(false)
+
+      PasarelaPago.hacerCierre(() => {
+        setTimeout(() => {
+          showMessage("cerrada pasarela de pago")
+        }, 5 * 1000);
+      }, () => {
+        setTimeout(() => {
+          showMessage("no se pudo cerrar la pasarela de pago")
+        }, 5 * 1000);
+      })
     }, (error) => {
       hideLoading()
       showMessage(error);
